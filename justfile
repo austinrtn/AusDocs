@@ -1,5 +1,3 @@
-init:
-    ./.ausdocs-scripts/init.sh
 start:
     ./.ausdocs-scripts/start.sh
 handoff:
