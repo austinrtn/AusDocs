@@ -1,6 +1,6 @@
 start:
-    ./.ausdocs-scripts/start.sh
+    ./ausdocs-scripts/start.sh
 handoff:
-    ./.ausdocs-scripts/handoff.sh
+    ./ausdocs-scripts/handoff.sh
 end:
     ./ausdocs-scripts/end.sh
