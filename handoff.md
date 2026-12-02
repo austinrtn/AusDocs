@@ -9,7 +9,7 @@
 <br>
 
 ## Implementation
-[ ] First step
+- [ ] First step
 <br>
 
 ## Next Steps

@@ -1,21 +1,20 @@
+import json
+import re
 import subprocess
 import sys
 import questionary
+from questionary import Choice
 
 def main():
-    while True:
-        cls()
-        new_branch = input("Create new branch?[y/n]").lower()
-        if new_branch != "y" and new_branch != "n":
-            continue
-        else:
-            break
+    cls()
+    new_branch = prompt("Create new branch? ")
 
     selected_branch = None
-    if new_branch == "y":
+    if new_branch:
         cls()
         selected_branch = input("Enter Branch Name: ")
-    elif new_branch == "n":
+
+    else:
         while True:
             cls()
             print("Select Branch: ")
@@ -26,83 +25,54 @@ def main():
                 capture_output=True,
             ).stdout.splitlines()
 
-            for i, branch in enumerate(branches):
-                print(f"[{i}] {branch}")
+            selected_branch = load_page(branches)
+            break
 
-            try:
-                idx = int(input())
-                selected_branch = branches[idx]
-                break
-            except ValueError:
-                print("Invalid Input, expecting integer...")
-                input()
-                continue
-
-
-def mainn():
-    cls()
-    form = questionary.form(
-        session_name=questionary.text("Session: "),
-        desc=questionary.text("Description: "),
-        type=questionary.select(
-            "Issue Type:",
-            ('Task', 'Bug', 'Feature'),
-        )
-    ).ask()
-
-    if form is None:
-        print("Invalid input.  Try again...")
-        sys.exit(1)
-
-    issues = subprocess.run(
-        ["gh", "issue", "list"],
-        check=True,
-        capture_output=True,
-        text=True
-    ).stdout.splitlines()
 
     cls()
-    issue_option = input(prompt =
-        "[0] New Issue\n[1] Enter issue\n[2] Find Issue"
-    )
+    issue_name = input("Issue Name: ")
 
     cls()
-    if issue_option == "0":
-        print("Issue Name: ")
 
-    sys.exit(0)
-
-    impl_steps=[]
-
+def prompt(msg) -> bool:
     while True:
         cls()
-        print("Add implementation steps (Enter q when finished):")
-        step = input().capitalize()
-        if step is None:
-            continue
-        if step == "Q":
-            break
+        answer = input(msg + "[y/n]").lower()
+        if(answer == "y"):
+            return True
+        elif(answer == "n"):
+            return False
         else:
-            impl_steps.append(step)
+            input("Incorrect input")
+            continue
 
-    form["desc"] += ("\n\n")
-    form["desc"] += "\n".join(f"- [ ] {step}" for step in impl_steps)
+def load_page(options, page_len=10):
+    page = 0
+    previous_page = object()
+    next_page = object()
 
-    print("Creating Branch..")
-    subprocess.run(
-        ["git", "branch", "-c", form["session_name"]],
-        check=True,
-    )
+    while True:
+        start = page * page_len
+        choices = list(options[start:start + page_len])
 
-    subprocess.run(
-        [
-            "gh", "issue", "create",
-            "--title", form["session_name"],
-            "--body", form["desc"],
-            "--type", form["type"]
-        ],
-        check=True,
-    )
+        if page > 0:
+            choices.append(Choice("<- Previous Page", value=previous_page))
+        if start + page_len < len(options):
+            choices.append(Choice("Next Page ->", value=next_page))
+
+        result = questionary.select(
+            f"page - {page}",
+            choices=choices
+        ).ask()
+
+        if result is next_page:
+            page += 1
+            cls()
+        elif result is previous_page:
+            page -= 1
+            cls()
+        else:
+            return result
 
 def cls():
     subprocess.run(['clear'], check=False)
