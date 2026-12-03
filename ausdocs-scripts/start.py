@@ -30,7 +30,9 @@ def main():
 
 
     cls()
-    issue_name = input("Issue Name: ")
+    form = questionary.form(
+    issue_name=questionary.text("Issue Name:"),
+    )
 
     cls()
 
