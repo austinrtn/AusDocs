@@ -49,6 +49,14 @@ class Issue:
             check=True
         )
 
+        subprocess.run(
+            [
+                "gh", "issue", "edit", f"{self.id}",
+                "body", self.render_markdown(),
+            ],
+            check=True,
+        )
+
     def render_markdown(self) -> str:
         md: str = ""
         md = f"# Issue: {self.id} | {self.title}\n\n"
