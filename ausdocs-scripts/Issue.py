@@ -28,26 +28,31 @@ class Issue:
                 "--title", self.title,
                 "--body", "",
             ],
-            check=True,
+            check=False,
             capture_output=True,
             text=True,
-        ).stdout
+        )
+        if(res.returncode != 0):
+            print(res.stderr)
+            res.check_returncode()
 
         # Get the url of new issue
-        self.url = res.strip()
+        self.url = res.stdout.strip()
         self.id = int(self.url.rsplit("/", 1)[-1])
         self.date_created = date.today().isoformat()
 
         # Link selected branch to issue, create new branch if necessary
-        if new_branch:
-            subprocess.run(
-                [
-                    "gh", "issue", "develop",
-                    f"{self.id}", "--name",
-                    self.branch, "--checkout"
-                ],
-                check=True
-            )
+        res = subprocess.run(
+            [
+                "gh", "issue", "develop",
+                f"{self.id}", "--name",
+                self.branch, "--checkout"
+            ],
+            check=False,
+        )
+        if(res.returncode != 0):
+            print(res.stderr)
+            res.check_returncode()
 
     def render_markdown(self) -> str:
         md: str = ""

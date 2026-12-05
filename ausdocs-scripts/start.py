@@ -15,8 +15,8 @@ def main():
 
     ## Select Branch
     branch = select_branch()
-    issue.branch = branch.name
-    new_branch = branch.new_branch
+    issue.branch = branch["name"]
+    new_branch = branch["new_branch"]
     cls()
 
     ## Select Title
@@ -25,8 +25,8 @@ def main():
 
     ## Select Label:
     label = select_label()
-    issue.label = label.name
-    new_label = label.new_label
+    issue.label = label["name"]
+    new_label = label["new_label"]
     cls()
 
     ## Add Objectives (Optional)
@@ -54,7 +54,7 @@ def main():
 
     Path("Issue_outline.md").write_text(issue.render_markdown(), encoding="utf-8")
 
-def select_branch():
+def select_branch() -> dict:
     branch = ""
     new_branch = prompt("Create new branch? ")
 
@@ -77,7 +77,7 @@ def select_branch():
             break
     cls()
     _ = chk(branch)
-    return { "branch_name": branch, "new_branch": new_branch }
+    return { "name": branch, "new_branch": new_branch }
 
 def select_label():
     label_output = subprocess.run(
