@@ -2,9 +2,11 @@ from pathlib import Path
 import json
 import re
 import subprocess
+from Issue import Issue
+
+from rich import print
 import questionary
 from questionary import Choice
-from Issue import Issue
 
 class CanceledProgram(Exception):
     pass
@@ -36,7 +38,10 @@ def main():
     ).ask()
 
     if user_objectives is not None:
-        issue.objectives = user_objectives.splitlines()
+        issue.objectives = [
+            line for line in user_objectives.splitlines()
+            if line.strip()
+        ]
     cls()
 
     ## Add Implementation Steps (Optional)
@@ -49,12 +54,35 @@ def main():
         issue.impl_steps = impl_steps.splitlines()
 
     ## Create New Issue with user input
+    cls()
+    print(f"[bold]Title:[/bold] {issue.title}")
+    print(f"[bold]Branch:[/bold] {issue.branch}")
+    print(f"[bold]Label:[/bold] {issue.label}")
+
+    print("[bold]Objectives:[/bold] ", end=" ")
+    if len(issue.objectives) == 0:
+        print("N/A")
+    else:
+        print("\n")
+        for obj in issue.objectives:
+            print(f"•{obj}")
+
+    print("[bold]Steps:[/bold] ", end=" ")
+    if len(issue.impl_steps) == 0:
+        print("N/A")
+    else:
+        print("\n")
+        for step in issue.impl_steps:
+            print(f"•{step}")
+        print("\n")
+
+    print("\n")
     if prompt("Create Issue? "):
+        cls()
         issue.create_git_issue(new_branch, new_label)
 
-    Path("Issue_outline.md").write_text(issue.render_markdown(), encoding="utf-8")
-
 def select_branch() -> dict:
+    cls()
     branch = ""
     new_branch = prompt("Create new branch? ")
 
@@ -116,7 +144,6 @@ def chk(input: str) -> str:
 
 def prompt(msg) -> bool:
     while True:
-        cls()
         answer = questionary.text(msg + "[y/n]").ask()
         if answer != None:
             answer = answer.lower()

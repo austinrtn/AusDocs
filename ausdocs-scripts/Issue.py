@@ -2,6 +2,43 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 import subprocess
+from typing_extensions import TypedDict
+
+@dataclass
+class Res:
+    cmd: list[str]
+    err_msg: str
+    subprocess: subprocess.CompletedProcess[str] | None = None
+    success: bool = False
+    stdout: str | None = None
+    stderr: str | None = None
+
+    def __init__(self, cmd: str, err_msg: str) -> None:
+        self.cmd = cmd.split()
+        self.err_msg = err_msg
+
+    def run(self) -> bool:
+        self.reset()
+
+        self.subprocess = subprocess.run(self.cmd,
+            check = False,
+            capture_output=True,
+            text=True,
+        )
+        self.success = self.subprocess.returncode == 0
+
+        if self.success:
+            self.stdout = self.subprocess.stdout
+        else:
+            self.stderr = self.subprocess.stderr
+
+        return self.success
+
+    def reset(self) -> None:
+        self.success = False
+        self.subprocess = None
+        self.stdout = None
+        self.stderr = None
 
 @dataclass
 class Issue:
@@ -21,42 +58,30 @@ class Issue:
     notes: str = ""
 
     def create_git_issue(self, new_branch: bool, new_label: bool):
-        # Create a new issue
-        res = subprocess.run(
-            [
-                "gh", "issue", "create",
-                "--title", self.title,
-                "--body", "",
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if(res.returncode != 0):
-            print(res.stderr)
-            res.check_returncode()
+        created_label = Res(cmd=f"gh label create {self.label}")
+        created_issue = Res(cmd=f"gh issue create --title {self.title} --label {self.label} --body N.A")
+        developed_branch = Res(cmd=f"gh issue develop {self.id} --name {self.branch} --checkout")
+        switched_branch = Res(cmd=f"git switch {self.branch}")
+        updated_body = Res(cmd=f"gh issue edit {self.id} --body {self.render_markdown()}")
+        responses = [
+            (created_label, new_label),
+            (created_issue, True),
+            (developed_branch, new_branch),
+            (switched_branch, True),
+            (updated_body, True)
+        ]
 
-        # Get the url of new issue
-        self.url = res.stdout.strip()
-        self.id = int(self.url.rsplit("/", 1)[-1])
-        self.date_created = date.today().isoformat()
+        for res, should_run in responses:
+            if should_run:
+                res.run()
+                if not res.success:
+                    break
 
-        # Link selected branch to issue, create new branch if necessary
-        res = subprocess.run(
-            [
-                "gh", "issue", "develop",
-                f"{self.id}", "--name",
-                self.branch, "--checkout"
-            ],
-            check=False,
-        )
-        if(res.returncode != 0):
-            print(res.stderr)
-            res.check_returncode()
 
     def render_markdown(self) -> str:
         md: str = ""
         md = f"# Issue: {self.id} | {self.title}\n\n"
+        md = f"# Label: {self.label}\n\n"
         md += f"**Branch:** {self.branch}\n\n"
         md += f"**URL:** {self.url}\n\n"
         md += f"**Date Created:** {self.date_created}\n\n"

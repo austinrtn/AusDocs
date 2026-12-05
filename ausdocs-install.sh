@@ -1,4 +1,4 @@
-py_depnds=("questionary")
+py_depnds=("questionary" "rich")
 
 justfile_url="https://raw.githubusercontent.com/austinrtn/AusDocs/refs/heads/master/justfile"
 yaml_file="https://raw.githubusercontent.com/austinrtn/AusDocs/refs/heads/master/ausdocs.yaml"

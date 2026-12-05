@@ -1,5 +1,5 @@
 start:
-    ./ausdocs-scripts/start.sh
+    ./venv/bin/python ausdocs-scripts/start.py
 handoff:
     ./ausdocs-scripts/handoff.sh
 end:
