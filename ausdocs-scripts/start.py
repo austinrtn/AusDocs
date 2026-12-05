@@ -1,110 +1,66 @@
-from dataclasses import dataclass, field
-from datetime import date
-import json
 from pathlib import Path
+import json
 import re
 import subprocess
-import sys
 import questionary
 from questionary import Choice
+from Issue import Issue
 
-@dataclass
-class Issue:
-    date_created: str = ""
-    last_updated: str | None = None
-    date_closed: str | None = None
-    id: int = -1
-    url: str = ""
-    title: str = ""
-    branch: str = ""
-    objectives: list[str] = field(default_factory=list)
-    impl_steps: list[str] = field(default_factory=list)
-    created_files: list[str]= field(default_factory=list)
-    changed_files: list[str] = field(default_factory=list)
-    deleted_files: list[str] = field(default_factory=list)
-    notes: str = ""
-
-    def create_git_issue(self):
-        res = subprocess.run(
-            [
-                "gh", "issue", "create",
-                "--title", self.title,
-                "--body", "",
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-
-        self.url = res.strip()
-        self.id = int(self.url.rsplit("/", 1)[-1])
-        self.date_created = date.today().isoformat()
-
-        subprocess.run(
-            [
-                "gh", "issue", "develop",
-                f"{self.id}", "--name",
-                self.branch, "--checkout"
-            ],
-            check=True
-        )
-
-    def render_markdown(self) -> str:
-        md: str = ""
-        md = f"# Issue: {self.id} | {self.title}\n\n"
-        md += f"**Branch:** {self.branch}\n\n"
-        md += f"**URL:** {self.url}\n\n"
-        md += f"**Date Created:** {self.date_created}\n\n"
-
-        if self.last_updated is not None:
-            md += f"**Last Updated:** {self.last_updated}\n\n"
-
-        if self.date_closed is not None:
-            md += f"**Date Closed:** {self.date_closed}\n\n"
-
-        if self.objectives:
-            md += "## Objectives\n\n"
-            for obj in self.objectives:
-                md += f"- {obj}\n"
-            md += "\n"
-
-        if self.impl_steps:
-            md += "## Implementation Steps\n\n"
-            for step in self.impl_steps:
-                md += f"- [ ] {step}\n"
-            md += "\n"
-
-        if self.created_files:
-            md += "## Created Files\n\n"
-            for file in self.created_files:
-                md += f"- {file}\n"
-            md += "\n"
-
-        if self.changed_files:
-            md += "## Changed Files\n\n"
-            for file in self.changed_files:
-                md += f"- {file}\n"
-            md += "\n"
-
-        if self.deleted_files:
-            md += "## Deleted Files\n\n"
-            for file in self.deleted_files:
-                md += f"- {file}\n"
-            md += "\n"
-
-        if self.notes:
-            md += f"## Handoff Notes\n\n{self.notes}\n"
-
-        return md
+class CanceledProgram(Exception):
+    pass
 
 def main():
     cls()
     issue = Issue()
+
+    ## Select Branch
+    branch = select_branch()
+    issue.branch = branch.name
+    new_branch = branch.new_branch
+    cls()
+
+    ## Select Title
+    issue.title = chk(questionary.text("Issue Name:").ask())
+    cls()
+
+    ## Select Label:
+    label = select_label()
+    issue.label = label.name
+    new_label = label.new_label
+    cls()
+
+    ## Add Objectives (Optional)
+    user_objectives: str | None = questionary.text(
+        "Issue Objectives: ",
+        multiline=True,
+    ).ask()
+
+    if user_objectives is not None:
+        issue.objectives = user_objectives.splitlines()
+    cls()
+
+    ## Add Implementation Steps (Optional)
+    impl_steps: str | None = questionary.text(
+        "Implementation Steps",
+        multiline=True,
+    ).ask()
+
+    if impl_steps is not None:
+        issue.impl_steps = impl_steps.splitlines()
+
+    ## Create New Issue with user input
+    if prompt("Create Issue? "):
+        issue.create_git_issue(new_branch, new_label)
+
+    Path("Issue_outline.md").write_text(issue.render_markdown(), encoding="utf-8")
+
+def select_branch():
+    branch = ""
     new_branch = prompt("Create new branch? ")
 
     if new_branch:
         cls()
-        issue.branch = questionary.text("Branch Name:").ask()
+        branch = questionary.text("Branch Name:").ask()
 
     else:
         while True:
@@ -117,42 +73,59 @@ def main():
                 capture_output=True,
             ).stdout.splitlines()
 
-            issue.branch = load_page(branches)
+            branch = load_page(branches)
             break
     cls()
+    _ = chk(branch)
+    return { "branch_name": branch, "new_branch": new_branch }
 
-    issue.title = questionary.text("Issue Name:").ask()
-    cls()
+def select_label():
+    label_output = subprocess.run(
+        ["gh", "label", "list", "--json", "name"],
+        check=True,
+        capture_output=True,
+        text=True
+    ).stdout
 
-    user_objectives: str | None = questionary.text(
-        "Issue Objectives: ",
-        multiline=True,
-    ).ask()
+    labels_json = json.loads(label_output)
+    labels = [label["name"] for label in labels_json]
 
-    if user_objectives is not None:
-        issue.objectives = user_objectives.splitlines()
-    cls()
+    print("Select Label: \n")
+    labels.append(Choice("Add New Label", value="new"))
+    sel_label = load_page(labels, page_len=15)
 
-    impl_steps: str | None = questionary.text(
-        "Implementation Steps",
-        multiline=True,
-    ).ask()
+    new_label = False
 
-    if impl_steps is not None:
-        issue.impl_steps = impl_steps.splitlines()
+    if sel_label == "new":
+        cls()
+        new_label = True
+        sel_label = chk(questionary.text("New Label Name: ").ask())
+        _ = subprocess.run(
+            ["gh", "label", "create", sel_label],
+            check=True
+        )
+        input("\n\nNew Label Created!")
+        cls()
 
-    if prompt("Create Issue? "):
-        issue.create_git_issue()
+    return {"name": sel_label, "new_label": new_label}
 
-    Path("Issue_outline.md").write_text(issue.render_markdown(), encoding="utf-8")
+def chk(input: str) -> str:
+    if input == None:
+        raise CanceledProgram
+    return input
 
 def prompt(msg) -> bool:
     while True:
         cls()
-        answer = input(msg + "[y/n]").lower()
-        if(answer == "y"):
+        answer = questionary.text(msg + "[y/n]").ask()
+        if answer != None:
+            answer = answer.lower()
+        else:
+            raise CanceledProgram
+
+        if answer == "y" :
             return True
-        elif(answer == "n"):
+        elif answer == "n":
             return False
         else:
             input("Incorrect input")
@@ -189,4 +162,7 @@ def load_page(options, page_len=10):
 def cls():
     subprocess.run(['clear'], check=False)
 
-main()
+try:
+    main()
+except CanceledProgram, KeyboardInterrupt:
+    print("Program exited without making any changes.")
