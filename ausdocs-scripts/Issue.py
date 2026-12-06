@@ -85,15 +85,25 @@ class Issue:
             err_msg="Failed to created issue.  Terminating...",
         )
 
+        Res.run_responses([created_label, created_issue])
+
+        url = (created_issue.stdout or "").strip()
+        _, separator, issue_number = url.rpartition("/issues/")
+        if not separator or not issue_number.isdecimal():
+            raise ValueError(f"Expected an issue URL from gh issue create, got {url!r}")
+
+        self.id = int(issue_number)
+        self.url = url
+
         developed_branch = Res(
             cmd=["gh", "issue", "develop", str(self.id), "--name", self.branch, "--checkout"],
-            should_run = new_branch,
+            should_run=new_branch,
             success_msg="Branch Developed!",
             err_msg="Failed to develop branch.  Terminating..."
         )
 
         updated_body = Res(
-            cmd=[],
+            cmd=["gh", "issue", "edit", str(self.id), "--body", self.render_markdown()],
             should_run=True,
             success_msg="Updated Issue Body!",
             err_msg="Failed to update message body..."
@@ -101,29 +111,12 @@ class Issue:
 
         switched_branch = Res(
             cmd=["git", "switch", self.branch],
-            should_run=True,
-            success_msg=f"Switched to brach: {self.branch}",
+            should_run=not new_branch,
+            success_msg=f"Switched to branch: {self.branch}",
             err_msg=f"Failed to switch to branch: {self.branch}"
         )
 
-        pre_issue_res = [created_label, created_issue,]
-        post_issue_res = [
-            developed_branch,
-            updated_body,
-            switched_branch,
-        ]
-
-        Res.run_responses(pre_issue_res)
-        if created_issue.stdout is not None:
-            url = created_issue.stdout
-            self.url = url
-            self.id = int(url.strip().rsplit("/", 1)[-1])
-            print(f"ID: {self.id}\n\n\n")
-            input()
-
-        updated_body.cmd = ["gh", "issue", "edit", str(self.id), "--body", self.render_markdown()]
-
-        Res.run_responses(post_issue_res)
+        Res.run_responses([developed_branch, updated_body, switched_branch])
 
 
     def render_markdown(self) -> str:

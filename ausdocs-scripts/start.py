@@ -80,14 +80,14 @@ def select_branch() -> dict:
 
     if new_branch:
         cls()
-        branch = questionary.text("Branch Name:").ask()
+        branch = questionary.text("Branch Name:", validate=validate_branch_name).ask()
 
     else:
         while True:
             cls()
             print("Select Branch: ")
             branches = subprocess.run(
-                ["git", "branch", "-l"],
+                ["git", "branch", "--format=%(refname:lstrip=2)"],
                 check=True,
                 text=True,
                 capture_output=True,
@@ -98,6 +98,17 @@ def select_branch() -> dict:
     cls()
     _ = chk(branch)
     return { "name": branch, "new_branch": new_branch }
+
+def validate_branch_name(name: str) -> bool | str:
+    result = subprocess.run(
+        ["git", "check-ref-format", "--branch", name],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode == 0 and result.stdout == f"{name}\n":
+        return True
+    return "Enter a valid Git branch name, such as hopefully-the-last-time."
 
 def select_label():
     label_output = subprocess.run(
