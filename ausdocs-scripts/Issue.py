@@ -2,26 +2,36 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 import subprocess
-from typing_extensions import TypedDict
 
 @dataclass
 class Res:
     cmd: list[str]
+    should_run: bool
+    success_msg: str
     err_msg: str
-    subprocess: subprocess.CompletedProcess[str] | None = None
-    success: bool = False
-    stdout: str | None = None
-    stderr: str | None = None
+    subprocess: subprocess.CompletedProcess[str] | None = field(init=False, default=None)
+    success: bool = field(init=False, default=False)
+    stdout: str | None = field(init=False, default=None)
+    stderr: str | None = field(init=False, default=None)
 
-    def __init__(self, cmd: str, err_msg: str) -> None:
-        self.cmd = cmd.split()
-        self.err_msg = err_msg
+    @classmethod
+    def run_responses(cls, responses):
+        for res in responses:
+            if res.should_run:
+                res.run()
+                if not res.success:
+                    print(res.err_msg)
+                    print(res.stderr)
+                    if res.subprocess is not None:
+                        res.subprocess.check_returncode()
+                    break
 
     def run(self) -> bool:
         self.reset()
 
-        self.subprocess = subprocess.run(self.cmd,
-            check = False,
+        self.subprocess = subprocess.run(
+            self.cmd,
+            check=False,
             capture_output=True,
             text=True,
         )
@@ -58,24 +68,62 @@ class Issue:
     notes: str = ""
 
     def create_git_issue(self, new_branch: bool, new_label: bool):
-        created_label = Res(cmd=f"gh label create {self.label}")
-        created_issue = Res(cmd=f"gh issue create --title {self.title} --label {self.label} --body N.A")
-        developed_branch = Res(cmd=f"gh issue develop {self.id} --name {self.branch} --checkout")
-        switched_branch = Res(cmd=f"git switch {self.branch}")
-        updated_body = Res(cmd=f"gh issue edit {self.id} --body {self.render_markdown()}")
-        responses = [
-            (created_label, new_label),
-            (created_issue, True),
-            (developed_branch, new_branch),
-            (switched_branch, True),
-            (updated_body, True)
+        created_label = Res(
+            cmd=["gh", "label", "create", self.label],
+            should_run=new_label,
+            success_msg="Label Created!",
+            err_msg="Failed to create label.  No changes pushed to github"
+        )
+
+        created_issue = Res(
+            cmd=[
+                "gh", "issue", "create", "--title", self.title,
+                "--label", self.label, "--body", "N.A",
+            ],
+            should_run=True,
+            success_msg="Issue Created!",
+            err_msg="Failed to created issue.  Terminating...",
+        )
+
+        developed_branch = Res(
+            cmd=["gh", "issue", "develop", str(self.id), "--name", self.branch, "--checkout"],
+            should_run = new_branch,
+            success_msg="Branch Developed!",
+            err_msg="Failed to develop branch.  Terminating..."
+        )
+
+        updated_body = Res(
+            cmd=[],
+            should_run=True,
+            success_msg="Updated Issue Body!",
+            err_msg="Failed to update message body..."
+        )
+
+        switched_branch = Res(
+            cmd=["git", "switch", self.branch],
+            should_run=True,
+            success_msg=f"Switched to brach: {self.branch}",
+            err_msg=f"Failed to switch to branch: {self.branch}"
+        )
+
+        pre_issue_res = [created_label, created_issue,]
+        post_issue_res = [
+            developed_branch,
+            updated_body,
+            switched_branch,
         ]
 
-        for res, should_run in responses:
-            if should_run:
-                res.run()
-                if not res.success:
-                    break
+        Res.run_responses(pre_issue_res)
+        if created_issue.stdout is not None:
+            url = created_issue.stdout
+            self.url = url
+            self.id = int(url.strip().rsplit("/", 1)[-1])
+            print(f"ID: {self.id}\n\n\n")
+            input()
+
+        updated_body.cmd = ["gh", "issue", "edit", str(self.id), "--body", self.render_markdown()]
+
+        Res.run_responses(post_issue_res)
 
 
     def render_markdown(self) -> str:

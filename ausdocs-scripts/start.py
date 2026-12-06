@@ -59,24 +59,16 @@ def main():
     print(f"[bold]Branch:[/bold] {issue.branch}")
     print(f"[bold]Label:[/bold] {issue.label}")
 
-    print("[bold]Objectives:[/bold] ", end=" ")
-    if len(issue.objectives) == 0:
-        print("N/A")
-    else:
-        print("\n")
-        for obj in issue.objectives:
-            print(f"•{obj}")
+    for heading, items in (("Objectives", issue.objectives), ("Steps", issue.impl_steps)):
+        print()
+        print(f"[bold]{heading}:[/bold]")
+        if items:
+            for item in items:
+                print(f"  • {item}")
+        else:
+            print("  N/A")
 
-    print("[bold]Steps:[/bold] ", end=" ")
-    if len(issue.impl_steps) == 0:
-        print("N/A")
-    else:
-        print("\n")
-        for step in issue.impl_steps:
-            print(f"•{step}")
-        print("\n")
-
-    print("\n")
+    print()
     if prompt("Create Issue? "):
         cls()
         issue.create_git_issue(new_branch, new_label)
