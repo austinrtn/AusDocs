@@ -2,7 +2,8 @@ from pathlib import Path
 import json
 import re
 import subprocess
-from Issue import Issue
+import time
+from Issue import Issue, Res
 
 from rich import print
 import questionary
@@ -15,7 +16,17 @@ def main():
     cls()
     issue = Issue()
 
+    fetch_origin = Res(
+        cmd=["git", "fetch", "origin"],
+        should_run=True,
+        success_msg="Fetched Origin!",
+        err_msg="Failed to fetch orgin.  Aborting program...",
+    )
+    Res.run_responses([fetch_origin])
+    time.sleep(1)
+
     ## Select Branch
+    cls()
     branch = select_branch()
     issue.branch = branch["name"]
     new_branch = branch["new_branch"]
@@ -131,12 +142,6 @@ def select_label():
         cls()
         new_label = True
         sel_label = chk(questionary.text("New Label Name: ").ask())
-        _ = subprocess.run(
-            ["gh", "label", "create", sel_label],
-            check=True
-        )
-        input("\n\nNew Label Created!")
-        cls()
 
     return {"name": sel_label, "new_label": new_label}
 

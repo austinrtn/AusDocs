@@ -19,12 +19,16 @@ class Res:
         for res in responses:
             if res.should_run:
                 res.run()
-                if not res.success:
-                    print(res.err_msg)
-                    print(res.stderr)
-                    if res.subprocess is not None:
-                        res.subprocess.check_returncode()
-                    break
+            else:
+                continue
+            if res.success:
+                print(res.success_msg)
+            else:
+                print(res.err_msg)
+                print(res.stderr)
+                if res.subprocess is not None:
+                    res.subprocess.check_returncode()
+                break
 
     def run(self) -> bool:
         self.reset()
